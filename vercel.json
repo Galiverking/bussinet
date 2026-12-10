@@ -2,6 +2,14 @@
   "version": 2,
   "rewrites": [
     {
+      "source": "/board",
+      "destination": "/board/index.html"
+    },
+    {
+      "source": "/board/",
+      "destination": "/board/index.html"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },
