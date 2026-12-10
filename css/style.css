@@ -264,6 +264,7 @@ html, body {
   font-family: 'Noto Sans Thai', sans-serif;
 }
 .tab-item.active { color: #60a5fa; }
+a.tab-item { text-decoration: none; }
 .tab-item svg { transition: transform .2s; }
 .tab-item.active svg { transform: scale(1.1); }
 

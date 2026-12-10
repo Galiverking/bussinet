@@ -26,7 +26,10 @@ if [ -n "$STATUS" ]; then
     echo -e "\e[90m$STATUS\e[0m"
     echo ""
     echo -e "\e[33m[2/3] Committing: $MESSAGE\e[0m"
-    git commit -m "$MESSAGE"
+    if ! git commit -m "$MESSAGE"; then
+        echo -e "\e[31m✗ commit ไม่สำเร็จ — หยุดก่อน ไม่ push อะไรทั้งนั้น\e[0m"
+        exit 1
+    fi
 else
     echo -e "\e[37mNo new changes to commit.\e[0m"
     echo -e "\e[33m[2/3] Skipping commit (working tree clean).\e[0m"
@@ -39,7 +42,10 @@ if [ "$UNPUSHED" -gt 0 ] 2>/dev/null || [ -z "$UNPUSHED" ]; then
     # Push
     echo ""
     echo -e "\e[33m[3/3] Pushing $UNPUSHED commit(s) to origin/main...\e[0m"
-    git push origin main
+    if ! git push origin main; then
+        echo -e "\e[31m✗ push ไม่สำเร็จ (ดู error ด้านบน)\e[0m"
+        exit 1
+    fi
 else
     echo ""
     echo -e "\e[32mEverything is already up to date on GitHub.\e[0m"

@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f1f5f9">
+<title>กระดานเส้นทาง — Logis Master</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f1f5f9; --card:#fff; --line:#e2e8f0; --ink:#0f172a; --sub:#64748b;
+    --blue:#2563eb; --violet:#7c3aed; --green:#16a34a; --amber:#f59e0b;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:'Noto Sans Thai',system-ui,sans-serif;background:var(--bg);color:var(--ink);
+    overscroll-behavior:none;
+  }
+  .app{display:flex;flex-direction:column;height:100vh;height:100dvh}
+
+  header{
+    display:flex;align-items:center;gap:14px;padding:9px 14px;background:var(--card);
+    border-bottom:1px solid var(--line);flex-wrap:nowrap;z-index:700;flex:0 0 auto;
+  }
+  .back{
+    width:34px;height:34px;border-radius:10px;background:#f1f5f9;border:1px solid var(--line);
+    display:grid;place-items:center;text-decoration:none;color:#334155;font-size:16px;flex:0 0 auto;
+  }
+  .brand{display:flex;align-items:center;gap:9px;flex:0 0 auto}
+  .logo{
+    width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:17px;
+    background:linear-gradient(135deg,#3b82f6,#2563eb);box-shadow:0 2px 5px rgba(37,99,235,.3);
+  }
+  .brand h1{margin:0;font-size:16px;font-weight:800;letter-spacing:-.2px;white-space:nowrap}
+  .brand p{margin:0;font-size:10.5px;color:var(--sub);white-space:nowrap}
+
+  .stat{flex:0 0 auto}
+  .stat .k{font-size:9.5px;color:var(--sub);font-weight:600}
+  .stat .v{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+  .spacer{flex:1}
+
+  .depart{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--sub);font-weight:600;flex:0 0 auto}
+  .depart input{
+    font:inherit;font-size:12.5px;font-weight:700;color:var(--ink);border:1px solid var(--line);
+    background:#f8fafc;border-radius:9px;padding:5px 7px;font-variant-numeric:tabular-nums;
+  }
+  .ghostbtn{
+    font:inherit;font-size:11.5px;font-weight:700;color:#475569;background:#f1f5f9;
+    border:1px solid var(--line);border-radius:9px;padding:7px 10px;cursor:pointer;flex:0 0 auto;
+  }
+  .ghostbtn:active{background:#e2e8f0}
+
+  .main{flex:1;display:grid;grid-template-columns:1fr 400px;min-height:0}
+  #map{width:100%;height:100%;background:#e8eef5}
+  .mapwrap{position:relative;min-height:0}
+
+  .legend{
+    position:absolute;left:12px;bottom:12px;z-index:500;display:flex;gap:12px;flex-wrap:wrap;
+    background:rgba(255,255,255,.94);border-radius:10px;padding:7px 11px;font-size:10.5px;
+    color:#475569;font-weight:600;border:1px solid rgba(15,23,42,.06);
+    box-shadow:0 2px 8px rgba(15,23,42,.07);
+  }
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
+
+  .previewBar{
+    position:absolute;left:50%;transform:translateX(-50%);bottom:16px;z-index:600;
+    display:none;align-items:center;gap:10px;max-width:calc(100% - 28px);
+    background:rgba(15,23,42,.95);color:#fff;border-radius:14px;padding:9px 10px 9px 14px;
+    box-shadow:0 10px 30px rgba(15,23,42,.35);backdrop-filter:blur(6px);
+  }
+  .previewBar.show{display:flex}
+  .previewBar .txt{font-size:12.5px;line-height:1.35;min-width:0;flex:1 1 auto}
+  .previewBar .txt b{font-weight:800}
+  .previewBar .txt span{color:#a5b4fc;font-variant-numeric:tabular-nums}
+  .previewBar button{
+    font:inherit;font-size:12.5px;font-weight:800;border:none;border-radius:9px;padding:9px 15px;
+    cursor:pointer;flex:0 0 auto;
+  }
+  #btnInsert{background:#fff;color:#0f172a}
+  #btnCancel{background:rgba(255,255,255,.14);color:#fff}
+
+  .pinBar{
+    position:absolute;left:50%;transform:translateX(-50%);top:12px;z-index:600;display:none;
+    background:rgba(124,58,237,.96);color:#fff;border-radius:12px;padding:9px 14px;
+    font-size:12.5px;font-weight:700;box-shadow:0 8px 22px rgba(124,58,237,.4);max-width:calc(100% - 28px);
+  }
+  .pinBar.show{display:block}
+  @media (max-width:560px){
+    .previewBar{left:12px;right:12px;transform:none;max-width:none}
+    .previewBar .txt{white-space:normal}
+  }
+
+  aside{
+    border-left:1px solid var(--line);background:var(--card);overflow-y:auto;
+    -webkit-overflow-scrolling:touch;padding:12px 12px 26px;min-height:0;
+  }
+
+  .cap{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px}
+  .cap .row{display:flex;justify-content:space-between;align-items:baseline}
+  .cap .lbl{font-size:11px;font-weight:700;color:#475569}
+  .cap .num{font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums}
+  .cap .bar{height:7px;border-radius:4px;background:#e2e8f0;overflow:hidden;margin:7px 0 5px}
+  .cap .bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#3b82f6,#2563eb);transition:width .25s}
+  .cap .bar i.over{background:linear-gradient(90deg,#f59e0b,#dc2626)}
+  .cap .hint{display:flex;justify-content:space-between;font-size:10px;color:var(--sub)}
+
+  .sec{margin-bottom:16px}
+  .sec-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px}
+  .sec-h b{font-size:12.5px;font-weight:800}
+  .sec-h span{font-size:10.5px;color:var(--sub);font-weight:600}
+  .hintline{font-size:10px;color:#94a3b8;line-height:1.4;margin-bottom:7px}
+
+  .job{
+    display:flex;align-items:center;flex-wrap:wrap;gap:9px;background:#fff;border:1px solid var(--line);
+    border-radius:12px;padding:9px 10px;margin-bottom:7px;cursor:pointer;touch-action:manipulation;
+    transition:border-color .15s,box-shadow .15s;
+  }
+  .job.selected{border-color:#c4b5fd;box-shadow:0 0 0 3px rgba(124,58,237,.1)}
+  .job.dim{opacity:.55}
+  .pin-num{
+    flex:0 0 26px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;
+    background:linear-gradient(135deg,#3b82f6,#2563eb);color:#fff;font-weight:800;font-size:11.5px;
+    font-variant-numeric:tabular-nums;box-shadow:0 2px 5px rgba(37,99,235,.3);
+  }
+  .pin-num.pend{background:#fff;color:var(--violet);border:1.5px dashed #c4b5fd;box-shadow:none}
+  .pin-num.unk{background:#fff;color:#94a3b8;border:1.5px dashed #cbd5e1;box-shadow:none}
+  .job.selected .pin-num.pend{background:var(--violet);color:#fff;border-style:solid;border-color:var(--violet)}
+
+  .meta{flex:1;min-width:0}
+  .meta .name{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .meta .sub{font-size:10.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+
+  .right{text-align:right;flex:0 0 auto}
+  .right .leg{font-size:10.5px;color:var(--sub);font-variant-numeric:tabular-nums}
+  .right .eta{font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums}
+
+  .cost{
+    flex:0 0 auto;font-size:10.5px;font-weight:800;color:var(--violet);background:#f5f3ff;
+    border:1px solid #ede9fe;border-radius:8px;padding:3px 7px;font-variant-numeric:tabular-nums;
+    text-align:center;line-height:1.25;
+  }
+  .cost b{display:block;font-size:10px;font-weight:700;color:#8b5cf6}
+
+  .mv{display:flex;flex-direction:column;gap:2px;flex:0 0 24px}
+  .mv button{
+    width:24px;height:20px;padding:0;border:none;border-radius:6px;background:#f1f5f9;color:#475569;
+    font-size:8px;line-height:1;display:grid;place-items:center;cursor:pointer;
+  }
+  .mv button:active{background:#cbd5e1}
+  .mv button:disabled{opacity:.25}
+  .x{
+    flex:0 0 24px;width:24px;height:24px;border-radius:8px;border:none;background:#f1f5f9;color:#64748b;
+    cursor:pointer;font-size:13px;line-height:1;display:grid;place-items:center;
+  }
+  .x:active{background:#fee2e2;color:#dc2626}
+  .pinbtn{
+    flex:0 0 auto;font:inherit;font-size:10.5px;font-weight:800;color:#fff;background:var(--violet);
+    border:none;border-radius:8px;padding:6px 9px;cursor:pointer;
+  }
+  .empty{
+    font-size:11px;color:#94a3b8;text-align:center;padding:13px 10px;border:1px dashed var(--line);
+    border-radius:10px;margin-bottom:8px;line-height:1.45;
+  }
+  .warn{
+    font-size:10.5px;line-height:1.45;color:#92400e;background:#fffbeb;border:1px solid #fde68a;
+    border-radius:10px;padding:8px 10px;margin-bottom:12px;
+  }
+  .warn b{font-weight:800}
+  .loading{font-size:11.5px;color:var(--sub);text-align:center;padding:26px 0}
+
+  @media (max-width:1100px){
+    .main{grid-template-columns:1fr;grid-template-rows:44vh 1fr}
+    aside{border-left:none;border-top:1px solid var(--line)}
+  }
+  @media (max-width:900px){
+    .main{grid-template-rows:38vh 1fr}
+    header{gap:9px;padding:7px 10px;flex-wrap:wrap}
+    .brand p{display:none}
+    .brand h1{font-size:14.5px}
+    .stat .v{font-size:13.5px}
+  }
+  @media (max-width:560px){
+    .stat:nth-of-type(4){display:none}
+    .main{grid-template-rows:50vh 1fr}
+    .legend{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <a class="back" href="/" title="กลับ">←</a>
+    <div class="brand">
+      <div class="logo">🛞</div>
+      <div>
+        <h1>กระดานเส้นทาง</h1>
+        <p>คิวจาก Logis Master</p>
+      </div>
+    </div>
+    <div class="stat"><div class="k">ระยะรวม</div><div class="v" id="stKm">–</div></div>
+    <div class="stat"><div class="k">เวลาเดินทาง</div><div class="v" id="stMin">–</div></div>
+    <div class="stat"><div class="k">ถึงจุดสุดท้าย</div><div class="v" id="stEta">–</div></div>
+    <div class="spacer"></div>
+    <label class="depart">ออกรถ <input type="time" id="depart" value="06:00"></label>
+    <button class="ghostbtn" id="btnReload">↻ คิว</button>
+  </header>
+
+  <div class="main">
+    <div class="mapwrap">
+      <div id="map"></div>
+      <div class="legend">
+        <span><i style="background:#2563eb"></i>ในเส้นทาง</span>
+        <span><i style="background:#7c3aed"></i>รอจัดคิว</span>
+        <span><i style="background:#16a34a"></i>จุดออก</span>
+      </div>
+      <div class="pinBar" id="pinBar"></div>
+      <div class="previewBar" id="previewBar">
+        <div class="txt" id="previewTxt"></div>
+        <button id="btnInsert">แทรก</button>
+        <button id="btnCancel">ยกเลิก</button>
+      </div>
+    </div>
+
+    <aside>
+      <div class="cap">
+        <div class="row">
+          <span class="lbl">ความจุรอบนี้</span>
+          <span class="num" id="capNum">0 / 48 วง</span>
+        </div>
+        <div class="bar" id="capBar"><i style="width:0%"></i></div>
+        <div class="hint"><span id="capHint">—</span><span>พักต่อจุด 25 น.</span></div>
+      </div>
+
+      <div id="warnSlot"></div>
+
+      <div class="sec">
+        <div class="sec-h"><b>ในเส้นทาง</b><span id="routeCount">0 จุด</span>
+          <button class="mini" id="btnOptimize" title="ลองหาลำดับที่สั้นกว่า แล้วให้พ่อตัดสิน">จัดให้ดู</button></span></div>
+        <div id="undoBar"></div>
+        <div id="dayBar"></div>
+        <div class="hintline">▲▼ สลับลำดับ · ขวาคือระยะจากจุดก่อนหน้าและเวลาถึง ·
+          <span id="hintTimes"></span></div>
+        <div id="routeList"><div class="loading">กำลังโหลดคิว…</div></div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-h"><b>รอจัดคิว</b><span>แตะเพื่อดูว่าถ้าแทรกจะเพิ่มเท่าไร</span></div>
+        <div id="guessBar"></div>
+        <div id="pendingList"></div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-h"><b>ยังไม่รู้ตำแหน่ง</b><span id="unkCount">0 ราย</span></div>
+        <div class="hintline">ปักหมุดครั้งเดียว ระบบจำไว้ให้ครั้งหน้า (จำตามที่อยู่)</div>
+        <div id="unknownList"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* ═══════════════════════════════════════════════════════════
+   กระดานเส้นทาง — หน้าจริงของ Logis Master
+   อ่านคิวจากตาราง jobs โดยตรง ไม่มีข้อมูลตัวอย่าง
+   - พิกัดมาจาก jobs.lat/lng ถ้ามี, ถ้าไม่มีก็เดาจากลิงก์ Maps
+     แล้วจำที่คุณปักหมุดเองไว้ใช้ครั้งหน้า
+   - ระยะเป็นถนนจริง (OSRM) ไม่ใช่เส้นตรง
+   ═══════════════════════════════════════════════════════════ */
+
+/* ค่าคงที่ — ต้องตรงกับ js/core/constants.js
+   (หน้านี้อยู่ใน public/ จึง import โมดูลของแอปไม่ได้) */
+const SB_URL = 'https://ybmowexttijibnjsonhu.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlibW93ZXh0dGlqaWJuanNvbmh1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2NTE0MDAsImV4cCI6MjA5NDIyNzQwMH0.p5fGmjbMTc7xGat_trpAH_cIg6PZE90XvavhdbQs5Dg';
+
+const TRUCK_CAP = 48;      // เพดานล้อต่อเที่ยว
+const SERVICE_MIN = 25;    // เวลาต่อจุด (คุย/ตรวจล้อ/จ่ายเงิน)
+const STOP_OVERHEAD = 10;  // เผื่อจอดรถ/เดินเข้าบ้าน/โทรตามลูกค้า
+const TRAFFIC = 1.25;      // OSRM ไม่รู้รถติด — เผื่อ 25%
+const OSRM = 'https://router.project-osrm.org';
+const PHOTON = 'https://photon.komoot.io/api/';   // เดาพิกัดจากชื่อสถานที่ (OSM, ฟรี, ไม่ต้องมีคีย์)
+
+const LS = {
+  auth:'board.auth', pins:'board.pins', start:'board.start', depart:'board.depart', seq:'board.seq',
+  guess:'board.guess'
+};
+
+const state = {
+  jobs: [],
+  seq: [],
+  start: null,
+  startMode: false,
+  pinning: null,
+  selected: null,
+  depart: localStorage.getItem(LS.depart) || '06:00',
+  table: null,
+  insertions: {},
+  totals: { km:0, min:0, eta:null },
+  legs: [],
+  geo: null,
+  token: 0,
+  hasCols: true,
+  banner: null,
+  prevSeq: null,
+  prevKm: null,
+  pasting: null,
+  pasteErr: null,
+};
+
+/* ── helpers ─────────────────────────────────────────── */
+const $ = s => document.querySelector(s);
+const fmtKm  = v => (v==null ? '–' : v.toFixed(1) + ' กม.');
+const fmtDur = m => {
+  if (m==null) return '–';
+  m = Math.round(m);
+  return m >= 60 ? `${Math.floor(m/60)} ชม. ${m%60} น.` : `${m} น.`;
+};
+const fmtClock = d => d ? d.toTimeString().slice(0,5) : '–';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const haversine = (a,b) => {
+  const R=6371, rad=x=>x*Math.PI/180;
+  const dLat=rad(b.lat-a.lat), dLng=rad(b.lng-a.lng);
+  const h=Math.sin(dLat/2)**2 + Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLng/2)**2;
+  return R*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
+};
+const byId = id => state.jobs.find(j => j.id === id);
+const routed  = () => state.seq.map(byId).filter(Boolean);
+const placeable = () => state.jobs.filter(j => !state.seq.includes(j.id) && j.lat != null);
+const unknown   = () => state.jobs.filter(j => j.lat == null);
+
+/* ── Supabase (REST ตรง ๆ ไม่ต้องโหลด SDK) ───────────── */
+async function sbAuth(){
+  const cached = localStorage.getItem(LS.auth);
+  if (cached){
+    try{
+      const s = JSON.parse(cached);
+      if (s.access_token && s.expires_at * 1000 > Date.now() + 120000) return s;
+      if (s.refresh_token){
+        const r = await fetch(`${SB_URL}/auth/v1/token?grant_type=refresh_token`, {
+          method:'POST',
+          headers:{ apikey:SB_KEY, 'Content-Type':'application/json' },
+          body: JSON.stringify({ refresh_token: s.refresh_token })
+        });
+        if (r.ok){
+          const j = await r.json();
+          const n = { access_token:j.access_token, refresh_token:j.refresh_token, expires_at:j.expires_at };
+          localStorage.setItem(LS.auth, JSON.stringify(n));
+          return n;
+        }
+      }
+    } catch(e){ /* ตกลงไปสร้างใหม่ */ }
+  }
+  const r = await fetch(`${SB_URL}/auth/v1/signup`, {
+    method:'POST',
+    headers:{ apikey:SB_KEY, 'Content-Type':'application/json' },
+    body:'{}'
+  });
+  if (!r.ok) throw new Error('auth failed ' + r.status);
+  const j = await r.json();
+  const n = { access_token:j.access_token, refresh_token:j.refresh_token, expires_at:j.expires_at };
+  localStorage.setItem(LS.auth, JSON.stringify(n));
+  return n;
+}
+
+let AUTH = null;
+async function sbGet(path){
+  const r = await fetch(`${SB_URL}/rest/v1/${path}`, {
+    headers:{ apikey:SB_KEY, Authorization:`Bearer ${AUTH.access_token}` }
+  });
+  if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0,160)}`);
+  return r.json();
+}
+async function sbPatch(path, body){
+  const r = await fetch(`${SB_URL}/rest/v1/${path}`, {
+    method:'PATCH',
+    headers:{
+      apikey:SB_KEY, Authorization:`Bearer ${AUTH.access_token}`,
+      'Content-Type':'application/json', Prefer:'return=minimal'
+    },
+    body: JSON.stringify(body)
+  });
+  return r;
+}
+
+/* ── พิกัด: อ่านจากงาน, ลิงก์ Maps, หรือที่เคยปักไว้ ──── */
+const normAddr = s => String(s||'').toLowerCase().replace(/\s+/g,' ').replace(/[()]/g,'').trim();
+
+function coordsFromText(txt){
+  if (!txt) return null;
+  const t = String(txt);
+  const pats = [
+    /@(-?\d{1,3}\.\d{4,}),(-?\d{1,3}\.\d{4,})/,          // .../@13.756,100.501,17z
+    /[?&]q=(-?\d{1,3}\.\d{4,}),(-?\d{1,3}\.\d{4,})/,      // ?q=13.756,100.501
+    /!3d(-?\d{1,3}\.\d{4,})!4d(-?\d{1,3}\.\d{4,})/,       // data blob
+    /(-?\d{1,3}\.\d{4,})\s*,\s*(-?\d{1,3}\.\d{4,})/       // 13.756, 100.501
+  ];
+  for (const re of pats){
+    const m = t.match(re);
+    if (!m) continue;
+    const lat = parseFloat(m[1]), lng = parseFloat(m[2]);
+    if (lat > 5 && lat < 21 && lng > 96 && lng < 106) return { lat, lng };
+  }
+  return null;
+}
+
+function pinCache(){ try{ return JSON.parse(localStorage.getItem(LS.pins) || '{}'); } catch(e){ return {}; } }
+function savePinCache(key, lat, lng){
+  const c = pinCache(); c[key] = { lat, lng, at:Date.now() };
+  localStorage.setItem(LS.pins, JSON.stringify(c));
+}
+
+function hydrateCoords(raw){
+  const id = raw.id, addr = raw.location_raw || '';
+  // 1) คอลัมน์ lat/lng
+  if (raw.lat != null && raw.lng != null) return { lat:Number(raw.lat), lng:Number(raw.lng) };
+  // 2) ที่เคยปักไว้ (ตามที่อยู่)
+  const c = pinCache()[normAddr(addr)];
+  if (c) return { lat:c.lat, lng:c.lng };
+  // 3) แกะจากลิงก์ Maps ในข้อความ
+  const g = coordsFromText(addr);
+  if (g) return g;
+  return { lat:null, lng:null };
+}
+
+/* ── เดาพิกัดจากชื่อสถานที่ (Photon/OSM) ─────────────────
+   ใช้เป็น "หมุดประมาณ" เท่านั้น: พอสำหรับเรียงลำดับ ไม่พอสำหรับขับไปถึงบ้าน
+   ต้องให้คนกดยืนยันก่อนจึงจะบันทึกลงฐานข้อมูล                          */
+const cleanAddr = s => String(s||'')
+  .replace(/\([^)]*โลเคชั่น[^)]*\)/g,' ')
+  .replace(/[\n\r]+/g,' ')
+  .replace(/\s+/g,' ')
+  .trim();
+
+function guessCache(){ try{ return JSON.parse(localStorage.getItem(LS.guess) || '{}'); }catch(e){ return {}; } }
+function saveGuessCache(k, v){
+  const c = guessCache(); c[k] = v;
+  try{ localStorage.setItem(LS.guess, JSON.stringify(c)); }catch(e){}
+}
+
+function queryVariants(raw){
+  const base = cleanAddr(raw)
+    .replace(/\bต\./g,'ตำบล').replace(/\bอ\./g,'อำเภอ').replace(/\bจ\./g,'จังหวัด')
+    .replace(/\bม\./g,'หมู่').replace(/\bเขต\./g,'เขต').replace(/\bซ\./g,'ซอย');
+  const out = [base, base.replace(/\d+\/\d+/g,' ')];
+  // ซอย + แขวง/ตำบล — หน่วยที่ geocoder ภาษาไทยแม่นที่สุด (พิสูจน์จากลิงก์จริง)
+  const soi = (base.match(/ซอย\s*\S*?\s*\d+(?:\/\d+)?/) || [])[0];
+  const dist = (base.match(/(?:แขวง|ตำบล)\s*\S+/) || [])[0];
+  if (soi && dist) out.push(`${soi} ${dist.replace(/^(แขวง|ตำบล)\s*/, '')}`);
+  else if (soi) out.push(soi + ' ' + (base.match(/กรุงเทพมหานคร|จังหวัด\s*\S+/) || [''])[0]);
+  // หยาบสุด: ระดับตำบล/แขวง — ยังผิดพลาดไม่เกินระดับพื้นที่
+  const m = base.match(/(ตำบล|แขวง)\s*(\S+)(?:\s*(อำเภอ|เขต)\s*(\S+))?(?:\s*จังหวัด\s*(\S+)|\s*(กรุงเทพมหานคร))?/);
+  if (m) out.push([m[1]+m[2], m[3] ? m[3]+m[4] : '', m[5] ? 'จังหวัด'+m[5] : (m[6]||'')].filter(Boolean).join(' '));
+  return [...new Set(out.map(x => x.split(/\s+/).filter(Boolean).join(' ')).filter(x => x.length >= 5))];
+}
+
+async function photonSearch(q){
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 9000);
+  try{
+    const url = PHOTON + '?q=' + encodeURIComponent(q) + '&limit=1&lang=default';
+    const res = await fetch(url, { signal: ctl.signal });
+    if (!res.ok) return null;
+    const f = ((await res.json()).features || [])[0];
+    if (!f) return null;
+    const [lng, lat] = f.geometry.coordinates;
+    if (!(lat > 5 && lat < 21 && lng > 96 && lng < 106)) return null;
+    return { lat, lng, label: [f.properties.name, f.properties.city || f.properties.district]
+      .filter(Boolean).join(' · ') };
+  }catch(e){ return null; }
+  finally{ clearTimeout(timer); }
+}
+
+async function guessCoords(text){
+  const cached = guessCache()[normAddr(text)];
+  if (cached) return cached;                 // จำเฉพาะที่เคยเจอ (ไม่จำการไม่เจอ)
+  for (const q of queryVariants(text)){
+    const hit = await photonSearch(q);
+    if (hit){
+      hit.q = q;
+      saveGuessCache(normAddr(text), hit);
+      return hit;
+    }
+    await new Promise(r => setTimeout(r, 200));
+  }
+  return null;
+}
+
+async function guessAll(){
+  const todo = state.jobs.filter(j => j.lat == null && j.addr && !j.guessTried);
+  if (!todo.length) return false;
+  let changed = false;
+  for (const j of todo){
+    j.guessTried = true;
+    const g = await guessCoords(j.addr);
+    if (g){ j.lat = g.lat; j.lng = g.lng; j.approx = true; j.guessLabel = g.label; changed = true; }
+    await new Promise(r => setTimeout(r, 250));
+  }
+  return changed;
+}
+
+/* ── โหลดคิว ─────────────────────────────────────────── */
+async function loadJobs(){
+  const cols = 'id,customer_name,location_raw,location_type,quantity,wheel_str,time_note,date,priority';
+  const today = new Date().toLocaleDateString('sv-SE');   // YYYY-MM-DD ตามเวลาเครื่อง
+  const filter = `status=eq.pending&or=(date.is.null,date.lte.${today})&order=date.asc,created_at.asc&limit=80`;
+
+  let rows;
+  try{
+    rows = await sbGet(`jobs?select=${cols},lat,lng&${filter}`);
+    state.hasCols = true;
+  } catch(e){
+    if (!/42703|lat does not exist/.test(String(e.message))){
+      throw e;
+    }
+    state.hasCols = false;
+    rows = await sbGet(`jobs?select=${cols}&${filter}`);
+  }
+
+  state.jobs = rows.map(r => {
+    const c = hydrateCoords(r);
+    return {
+      id: r.id,
+      name: r.customer_name || '(ไม่มีชื่อ)',
+      addr: (r.location_raw || '').replace(/\s*\n\s*/g, ' ').slice(0, 90),
+      wheels: Number(r.quantity) || 0,
+      note: r.wheel_str || r.location_type || '',
+      timeNote: r.time_note || '',
+      date: r.date,
+      lat: c.lat, lng: c.lng, approx:false,
+    };
+  });
+
+  // เก็บลำดับที่จัดไว้ในเครื่อง (ถ้างานยังอยู่ครบ)
+  state.seq = state.seq.filter(id => state.jobs.some(j => j.id === id));
+}
+
+/* ── จุดออก ──────────────────────────────────────────── */
+function loadStart(){
+  try{
+    const s = JSON.parse(localStorage.getItem(LS.start) || 'null');
+    if (s && s.lat != null) return s;
+  } catch(e){}
+  return null;
+}
+async function tryGeolocation(){
+  if (!navigator.geolocation) return null;
+  return new Promise(res => {
+    const t = setTimeout(() => res(null), 7000);
+    navigator.geolocation.getCurrentPosition(
+      p => { clearTimeout(t); res({ lat:p.coords.latitude, lng:p.coords.longitude, auto:true }); },
+      () => { clearTimeout(t); res(null); },
+      { enableHighAccuracy:true, timeout:6500, maximumAge:300000 }
+    );
+  });
+}
+
+/* ── OSRM ────────────────────────────────────────────── */
+const coordStr = pts => pts.map(p => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(';');
+async function osrmTable(pts){
+  const url = `${OSRM}/table/v1/driving/${coordStr(pts)}?annotations=distance,duration`;
+  const r = await fetch(url); const j = await r.json();
+  if (j.code !== 'Ok') throw new Error(j.message || 'table error');
+  return { d:j.distances.map(row => row.map(v => v==null?null:v/1000)), t:j.durations };
+}
+async function osrmRoute(pts){
+  if (pts.length < 2) return null;
+  const url = `${OSRM}/route/v1/driving/${coordStr(pts)}?overview=full&geometries=geojson`;
+  const r = await fetch(url); const j = await r.json();
+  if (j.code !== 'Ok' || !j.routes?.length) return null;
+  return j.routes[0].geometry;
+}
+
+/* ── ต้นทุนการแทรก ──────────────────────────────────── */
+function computeInsertions(pts, table){
+  const n = state.seq.length;
+  const out = {};
+  const pnd = placeable();
+  for (let k = 0; k < pnd.length; k++){
+    const pj = n + 1 + k;
+    let best = null;
+    for (let i = 0; i < n; i++){
+      const a = table.d[i][pj], b = table.d[pj][i+1], base = table.d[i][i+1];
+      if (a==null || b==null || base==null) continue;
+      const dkm = a + b - base;
+      const dmin = (table.t[i][pj] + table.t[pj][i+1] - table.t[i][i+1]) / 60;
+      if (!best || dkm < best.dkm) best = { at:i, dkm, dmin };
+    }
+    const last = n;                       // จุดสุดท้าย (หรือจุดออก ถ้ายังว่าง)
+    const tailKm = table.d[last]?.[pj];
+    const tailMin = table.t[last]?.[pj] / 60;
+    if (tailKm != null && (!best || tailKm < best.dkm)) best = { at:n, dkm:tailKm, dmin:tailMin, tail:true };
+    out[pnd[k].id] = best;
+  }
+  return out;
+}
+
+/* ── คำนวณใหม่ทั้งหมด ────────────────────────────────── */
+async function refresh(){
+  const my = ++state.token;
+  const rts = routed(), pnd = placeable();
+  const st = state.start;
+  const pts = st ? [st, ...rts, ...pnd] : [...rts, ...pnd];
+
+  let table;
+  try{
+    if (pts.length < 2) throw new Error('ไม่พอจุดให้คำนวณ');
+    table = await osrmTable(pts);
+  } catch(e){
+    table = { d:[], t:[] };
+    for (let i=0;i<pts.length;i++){
+      table.d[i]=[]; table.t[i]=[];
+      for (let j=0;j<pts.length;j++){
+        const km = i===j ? 0 : haversine(pts[i],pts[j])*1.35;
+        table.d[i][j] = km; table.t[i][j] = km/40*3600;
+      }
+    }
+  }
+  if (my !== state.token) return;
+  state.table = table;
+
+  // ต้นทุนการแทรก (ต้องมีจุดออกก่อนจึงจะเทียบได้)
+  if (st) state.insertions = computeInsertions(pts, table);
+  else state.insertions = {};
+
+  const depart = parseDepart();
+  let cumKm = 0, cumMin = 0, clock = depart;
+  // pts = [จุดออก, r0, r1, ...] → ขา i คือ d[i][i+1] (จุดออกคือ index 0)
+  state.legs = !st ? [] : rts.map((j, i) => {
+    const from = i, to = i + 1;
+    const km = table.d[from]?.[to] ?? 0;
+    const min = (table.t[from]?.[to] ?? 0) / 60 * TRAFFIC;
+    cumKm += km; cumMin += min;
+    clock = new Date(clock.getTime() + min*60000 + (i > 0 ? (SERVICE_MIN+STOP_OVERHEAD)*60000 : 0));
+    return { km, min, eta:new Date(clock) };
+  });
+  state.totals = {
+    km: cumKm,
+    min: cumMin + Math.max(0, rts.length-1)*(SERVICE_MIN+STOP_OVERHEAD),
+    eta: rts.length && st ? clock : null,
+  };
+
+  let geo = null;
+  if (st) { try{ geo = await osrmRoute([st, ...rts]); } catch(e){ geo = null; } }
+  if (my !== state.token) return;
+  state.geo = geo;
+
+  renderHeader();
+  renderPanel();
+  renderMap();
+}
+
+function parseDepart(){
+  const [h,m] = (state.depart || '06:00').split(':').map(Number);
+  const d = new Date(); d.setHours(h||0, m||0, 0, 0);
+  return d;
+}
+
+/* ── render: header ──────────────────────────────────── */
+function renderHeader(){
+  $('#stKm').textContent  = fmtKm(state.totals.km);
+  $('#stMin').textContent = fmtDur(state.totals.min);
+  $('#stEta').textContent = fmtClock(state.totals.eta);
+}
+
+/* ── render: panel ───────────────────────────────────── */
+function renderPanel(){
+  const rts = routed(), pnd = placeable(), unk = unknown();
+  $('#routeCount').textContent = `${rts.length} จุด`;
+  $('#unkCount').textContent = `${unk.length} ราย`;
+
+  const total = rts.reduce((a,j) => a + j.wheels, 0);
+  const pct = Math.min(100, total / TRUCK_CAP * 100);
+  $('#capNum').textContent = `${total} / ${TRUCK_CAP} วง`;
+  const bar = $('#capBar i');
+  bar.style.width = pct + '%';
+  bar.classList.toggle('over', total > TRUCK_CAP);
+  $('#capHint').textContent = total > TRUCK_CAP
+    ? `เกินเพดาน ${total - TRUCK_CAP} วง — ต้องแบ่งเที่ยว`
+    : `เหลือที่ว่าง ${TRUCK_CAP - total} วง`;
+
+  // เตือนว่างานชุดนี้เกินหนึ่งวัน
+  const t = state.totals;
+  $('#dayBar').innerHTML = (rts.length >= 2 && (t.min > 480 || t.km > 170)) ? `
+    <div class="daywarn">
+      <b>${fmtDur(t.min)} · ${fmtKm(t.km)}</b> — ยาวกว่า 1 วันทำการตามปกติ
+      ควรแบ่งเป็น 2 รอบ หรือรับเฉพาะโซนเดียวกัน
+    </div>` : '';
+
+  // ป้ายเตือนเรื่องคอลัมน์ lat/lng
+  $('#warnSlot').innerHTML = state.banner ? `<div class="warn">${state.banner}</div>` : '';
+
+  $('#routeList').innerHTML = rts.length ? rts.map((j, i) => {
+    const leg = state.legs[i] || { km:0, eta:null };
+    return `
+      <div class="job" data-id="${j.id}" data-route="1">
+        <div class="pin-num">${i+1}</div>
+        <div class="meta">
+          <div class="name">${esc(j.name)}</div>
+          <div class="sub">${esc(j.addr || j.note)} · ${j.wheels} วง</div>
+        </div>
+        <div class="right">
+          <div class="leg">${i===0 ? 'จากจุดออก' : 'จากจุดก่อน'} ${fmtKm(leg.km)}</div>
+          <div class="eta">ถึง ${fmtClock(leg.eta)}</div>
+        </div>
+        <div class="mv">
+          <button data-mv="up" data-id="${j.id}" ${i===0?'disabled':''}>▲</button>
+          <button data-mv="down" data-id="${j.id}" ${i===rts.length-1?'disabled':''}>▼</button>
+        </div>
+        <button class="x" data-remove="${j.id}">✕</button>
+      </div>`;
+  }).join('') : `<div class="empty">ยังไม่มีจุดในเส้นทาง<br>เลือกงานจากด้านล่างเพื่อแทรก</div>`;
+
+  const approxN = pnd.filter(j => j.approx).length;
+  $('#guessBar').innerHTML = approxN ? `
+    <div class="guessbar">
+      <span>มี ${approxN} รายที่หมุดมาจากการเดา</span>
+      <button class="mini ok" id="btnPinAll">ปักทั้งหมด</button>
+    </div>` : '';
+
+  $('#pendingList').innerHTML = pnd.length ? pnd.map(j => {
+    const ins = state.insertions[j.id];
+    return `
+      <div class="job ${state.selected===j.id?'selected':''}" data-id="${j.id}" data-pending="1">
+        <div class="pin-num pend ${j.approx?'guess':''}">${j.approx ? '~' : '+'}</div>
+        <div class="meta">
+          <div class="name">${esc(j.name)}</div>
+          <div class="sub">${esc(j.addr || j.note)} · ${j.wheels} วง</div>
+          ${j.approx ? `<div class="approx">
+            <span class="glabel">เดาจากชื่อ · ${esc(j.guessLabel || j.addr)}</span>
+            <button class="mini ok" data-confirm="${j.id}">ใช่ ตรงนี้</button>
+            <button class="mini no" data-fix="${j.id}">ปักเอง</button></div>` : ''}
+        </div>
+        ${ins ? `<div class="cost"><b>+${ins.dkm.toFixed(1)} กม.</b>+${Math.round(ins.dmin)} น.</div>` : ''}
+      </div>`;
+  }).join('') : `<div class="empty">${unk.length
+      ? 'ยังไม่มีงานที่มีตำแหน่ง<br>ปักหมุดจากหัวข้อด้านล่างก่อน'
+      : 'จัดคิวครบแล้ว'}</div>`;
+
+  $('#unknownList').innerHTML = unk.length ? unk.map(j => `
+      <div class="job ${state.pinning===j.id?'selected':''}" data-id="${j.id}" data-unknown="1">
+        <div class="pin-num unk">?</div>
+        <div class="meta">
+          <div class="name">${esc(j.name)}</div>
+          <div class="sub">${esc(j.addr || j.note) || 'ไม่มีที่อยู่ในข้อความ'} · ${j.wheels} วง</div>
+        </div>
+        <div class="btns">
+          <button class="pinbtn" data-paste="${j.id}">วางลิงก์</button>
+          <button class="pinbtn ghost" data-pin="${j.id}">ปักหมุด</button>
+        </div>
+        ${state.pasting===j.id ? `
+          <div class="pastebox">
+            <input id="pasteInput" inputmode="url" placeholder="วางลิงก์ Google Maps หรือ 13.84,100.47">
+            <button class="mini ok" data-apply="${j.id}">ใช้</button>
+            <button class="mini" data-cancelpaste="1">ยกเลิก</button>
+          </div>
+          ${state.pasteErr ? `<div class="pasteerr">${esc(state.pasteErr)}</div>` : ''}` : ''}
+      </div>`).join('')
+    : `<div class="empty">${state.jobs.length ? 'มีพิกัดครบทุกงาน' : 'ยังไม่มีงานค้างในคิว'}</div>`;
+
+  // interactions
+  document.querySelectorAll('[data-remove]').forEach(el => {
+    el.onclick = e => { e.stopPropagation(); removeFromRoute(el.dataset.remove); };
+  });
+  document.querySelectorAll('[data-mv]').forEach(el => {
+    el.onclick = e => {
+      e.stopPropagation();
+      moveInRoute(el.dataset.id, el.dataset.mv === 'up' ? -1 : 1);
+    };
+  });
+  const undo = $('#undoBar');
+  undo.innerHTML = state.prevSeq ? `
+    <div class="guessbar" style="background:#eff6ff;border-color:#bfdbfe;color:#1e40af">
+      <span>เพิ่งจัดลำดับใหม่ — สั้นกว่าเดิม ${state.prevKm != null
+        ? Math.max(0, state.prevKm - state.totals.km).toFixed(1) : '0'} กม.</span>
+      <button class="mini" id="btnUndo">ย้อนกลับ</button>
+    </div>` : '';
+  const undoBtn = $('#btnUndo');
+  if (undoBtn) undoBtn.onclick = e => {
+    e.stopPropagation();
+    state.seq = state.prevSeq; state.prevSeq = null; state.prevKm = null;
+    persistSeq(); refresh();
+  };
+  const optBtn = $('#btnOptimize');
+  if (optBtn) optBtn.onclick = e => { e.stopPropagation(); optimizeOrder(); };
+
+  const allBtn = $('#btnPinAll');
+  if (allBtn) allBtn.onclick = e => { e.stopPropagation(); confirmAllGuesses(); };
+  document.querySelectorAll('[data-confirm]').forEach(el => {
+    el.onclick = e => { e.stopPropagation(); confirmGuess(el.dataset.confirm); };
+  });
+  document.querySelectorAll('[data-fix]').forEach(el => {
+    el.onclick = e => { e.stopPropagation(); startPinning(el.dataset.fix); };
+  });
+  document.querySelectorAll('[data-paste]').forEach(el => {
+    el.onclick = e => {
+      e.stopPropagation();
+      state.pasting = el.dataset.paste; state.pasteErr = null; renderPanel();
+      const box = $('#pasteInput');
+      if (box){ box.focus(); box.onkeydown = ev => { if (ev.key === 'Enter') applyPaste(el.dataset.paste); }; }
+    };
+  });
+  document.querySelectorAll('[data-apply]').forEach(el => {
+    el.onclick = e => { e.stopPropagation(); applyPaste(el.dataset.apply); };
+  });
+  document.querySelectorAll('[data-cancelpaste]').forEach(el => {
+    el.onclick = e => { e.stopPropagation(); state.pasting = null; state.pasteErr = null; renderPanel(); };
+  });
+  document.querySelectorAll('[data-pin]').forEach(el => {
+    el.onclick = e => {
+      e.stopPropagation();
+      startPinning(el.dataset.pin);
+    };
+  });
+  document.querySelectorAll('[data-route], [data-unknown]').forEach(el => {
+    el.onclick = () => {
+      if (state.pinning) return;
+      state.selected = null;
+      renderPanel(); renderMap();
+    };
+  });
+  document.querySelectorAll('[data-pending]').forEach(el => {
+    el.onclick = () => {
+      if (state.pinning) return;
+      state.selected = state.selected === el.dataset.id ? null : el.dataset.id;
+      renderPanel(); renderMap();
+    };
+  });
+
+  renderPreview();
+  renderPinBar();
+}
+
+function renderPreview(){
+  const bar = $('#previewBar');
+  if (!state.selected){ bar.classList.remove('show'); return; }
+  const ins = state.insertions[state.selected];
+  const j = byId(state.selected);
+  if (!ins || !j){ bar.classList.remove('show'); return; }
+
+  let where;
+  if (ins.at === 0) where = 'แทรกเป็นจุดแรก';
+  else if (ins.tail) where = 'ต่อท้ายขบวน';
+  else where = `แทรกหลังจุดที่ ${ins.at}`;
+
+  $('#previewTxt').innerHTML =
+    `<b>${esc(j.name)}</b> — ${where}<br><span>เพิ่ม ${ins.dkm.toFixed(1)} กม. · ${Math.round(ins.dmin)} นาที</span>`;
+  bar.classList.add('show');
+}
+
+function renderPinBar(){
+  const el = $('#pinBar');
+  if (state.pinning){
+    const j = byId(state.pinning);
+    el.textContent = `แตะตำแหน่งจริงของ “${j ? j.name : ''}” บนแผนที่`;
+    el.classList.add('show');
+  } else if (state.startMode){
+    el.textContent = 'แตะจุดออกรถบนแผนที่';
+    el.classList.add('show');
+  } else {
+    el.classList.remove('show');
+  }
+}
+
+/* ── render: map ─────────────────────────────────────── */
+let map, layers;
+function initMap(){
+  map = L.map('map', { zoomControl:true, attributionControl:false }).setView([13.80, 100.30], 10);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'© OpenStreetMap' }).addTo(map);
+
+  layers = L.layerGroup().addTo(map);
+
+  map.on('click', e => {
+    if (state.pinning){
+      const id = state.pinning;
+      state.pinning = null;
+      setPin(id, e.latlng.lat, e.latlng.lng);
+      return;
+    }
+    if (state.startMode){
+      state.startMode = false;
+      setStart(e.latlng.lat, e.latlng.lng);
+    }
+  });
+}
+
+function renderMap(){
+  if (!map) return;
+  layers.clearLayers();
+  const rts = routed(), pnd = placeable(), unk = unknown();
+  const bounds = [];
+
+  if (state.geo){
+    L.geoJSON(state.geo, {
+      style:{ color:'#2563eb', weight:5, opacity:.85, lineJoin:'round', lineCap:'round' }
+    }).addTo(layers);
+  }
+
+  if (state.start){
+    bounds.push([state.start.lat, state.start.lng]);
+    L.marker([state.start.lat, state.start.lng], {
+      icon: L.divIcon({ className:'', html:'<div class="mpin start">🏠</div>', iconSize:[28,28], iconAnchor:[14,14] }),
+      zIndexOffset: 500
+    }).addTo(layers).bindTooltip('จุดออก', { direction:'top', offset:[0,-12] });
+  }
+
+  rts.forEach((j, i) => {
+    bounds.push([j.lat, j.lng]);
+    L.marker([j.lat, j.lng], {
+      icon: L.divIcon({ className:'', html:`<div class="mpin">${i+1}</div>`, iconSize:[28,28], iconAnchor:[14,14] }),
+      zIndexOffset: 400
+    }).addTo(layers).bindTooltip(`${i+1}. ${j.name} · ถึง ${fmtClock(state.legs[i]?.eta)}`,
+      { direction:'top', offset:[0,-12] });
+  });
+
+  pnd.forEach(j => {
+    bounds.push([j.lat, j.lng]);
+    const on = state.selected === j.id;
+    L.marker([j.lat, j.lng], {
+      icon: L.divIcon({ className:'', html:`<div class="mpin pend ${on?'on':''} ${j.approx?'guess':''}">${j.approx?'~':'+'}</div>`, iconSize:[28,28], iconAnchor:[14,14] }),
+      zIndexOffset: on ? 600 : 300
+    }).addTo(layers).bindTooltip(`${j.name} · +${(state.insertions[j.id]?.dkm ?? 0).toFixed(1)} กม.`,
+      { direction:'top', offset:[0,-12] });
+  });
+
+  if (bounds.length) map.fitBounds(L.latLngBounds(bounds).pad(0.16), { maxZoom:13 });
+}
+
+/* ── actions ─────────────────────────────────────────── */
+function insertSelected(){
+  const id = state.selected;
+  if (!id) return;
+  const ins = state.insertions[id];
+  if (!ins) return;
+  const arr = state.seq.slice();
+  arr.splice(ins.at, 0, id);
+  state.seq = arr;
+  state.selected = null;
+  persistSeq();
+  refresh();
+}
+
+async function optimizeOrder(){
+  const rts = routed();
+  if (rts.length < 2) return;
+  const st = state.start;
+  if (!st) return;
+  const pts = [st, ...rts];
+  let table;
+  try{ table = await osrmTable(pts); }
+  catch(e){
+    table = { d:[], t:[] };
+    for (let i=0;i<pts.length;i++){
+      table.d[i]=[]; table.t[i]=[];
+      for (let j=0;j<pts.length;j++)
+        table.d[i][j] = i===j ? 0 : haversine(pts[i],pts[j])*1.35;
+    }
+  }
+  const n = rts.length;
+  const cost = order => {
+    let sum = 0, prev = 0;
+    for (const k of order){ sum += table.d[prev]?.[k+1] ?? 0; prev = k+1; }
+    return sum;
+  };
+  let best = null, bestC = Infinity;
+  if (n <= 7){
+    const perm = (arr, cur = []) => {
+      if (!arr.length){ const c = cost(cur); if (c < bestC){ bestC = c; best = cur.slice(); } return; }
+      for (let i=0;i<arr.length;i++) perm([...arr.slice(0,i), ...arr.slice(i+1)], [...cur, arr[i]]);
+    };
+    perm([...Array(n).keys()]);
+  } else {
+    // มากกว่า 7 จุด: ใกล้สุดก่อน แล้วค่อยสลับคู่ที่ทำให้สั้นลง
+    let order = [], left = [...Array(n).keys()], prev = 0;
+    while (left.length){
+      left.sort((a,b) => (table.d[prev]?.[a+1] ?? 0) - (table.d[prev]?.[b+1] ?? 0));
+      const k = left.shift(); order.push(k); prev = k+1;
+    }
+    let improved = true;
+    while (improved){
+      improved = false;
+      for (let i=0;i<order.length-1;i++) for (let j=i+1;j<order.length;j++){
+        const cand = order.slice(); [cand[i],cand[j]] = [cand[j],cand[i]];
+        if (cost(cand) < cost(order) - 1e-9){ order = cand; improved = true; }
+      }
+    }
+    best = order; bestC = cost(order);
+  }
+  const nowC = cost([...Array(n).keys()]);
+  if (!best || bestC >= nowC - 0.05) return;          // ไม่ดีขึ้น ไม่ต้องรบกวน
+  state.prevSeq = state.seq.slice();
+  state.prevKm = state.totals.km;
+  state.seq = best.map(k => rts[k].id);
+  state.selected = null;
+  persistSeq();
+  refresh();
+}
+
+async function applyPaste(id){
+  const box = $('#pasteInput');
+  const txt = box ? box.value.trim() : '';
+  if (!txt){ state.pasteErr = 'ยังไม่ได้วางอะไร'; renderPanel(); return; }
+
+  // 1) มีพิกัดในข้อความอยู่แล้ว
+  let c = coordsFromText(txt);
+  if (c){ state.pasting = null; state.pasteErr = null; await setPin(id, c.lat, c.lng); return; }
+
+  // 2) เป็นลิงก์ Google Maps → ให้ตัวช่วยฝั่งเซิร์ฟเวอร์ตาม redirect ให้
+  if (/goo\.gl|maps\.app|google\.[^/]+\/maps/i.test(txt)){
+    state.pasteErr = 'กำลังเปิดลิงก์…'; renderPanel();
+    let d = null;
+    try{
+      const r = await fetch('/api/resolve-link?url=' + encodeURIComponent(txt), { cache:'no-store' });
+      if (r.ok) d = await r.json();
+    }catch(e){ /* ไม่มีตัวช่วยหรือเน็ตหลุด */ }
+
+    if (d && d.coords){
+      state.pasting = null; state.pasteErr = null;
+      await setPin(id, d.coords.lat, d.coords.lng);
+      return;
+    }
+    if (d && d.address){
+      state.pasteErr = 'ลิงก์ให้มาแต่ที่อยู่ กำลังหาพิกัด…'; renderPanel();
+      const g = await guessCoords(d.address);
+      if (g){
+        const j = byId(id);
+        state.pasting = null; state.pasteErr = null;
+        if (j){ j.approx = true; j.guessLabel = g.label; }
+        await setPin(id, g.lat, g.lng);
+        return;
+      }
+      state.pasteErr = `ลิงก์นี้ให้ที่อยู่มา — "${d.address}" — แต่หาพิกัดไม่เจอ ใช้ปุ่ม "ปักหมุด" แทน`;
+      renderPanel(); return;
+    }
+    state.pasteErr = 'ลิงก์ย่ออ่านพิกัดในเบราว์เซอร์ไม่ได้ และตัวช่วยเปิดลิงก์ไม่ตอบ — '
+      + 'เปิดลิงก์ในแอป Maps แล้วกดแชร์ใหม่ หรือใช้ปุ่ม "ปักหมุด"';
+    renderPanel(); return;
+  }
+
+  state.pasteErr = 'ในข้อความนี้ไม่มีพิกัด — ต้องมีตัวเลขแบบ 13.845,100.480';
+  renderPanel();
+}
+
+async function confirmAllGuesses(){
+  const targets = state.jobs.filter(j => j.approx && j.lat != null);
+  if (!targets.length) return;
+  targets.forEach(j => { j.approx = false; savePinCache(normAddr(j.addr), j.lat, j.lng); });
+  state.selected = null;
+  refresh();
+  if (!state.hasCols) return;
+  for (const j of targets){
+    try{ await sbPatch(`jobs?id=eq.${j.id}`, { lat:j.lat, lng:j.lng }); }
+    catch(e){
+      if (/42703|lat does not exist/.test(String(e.message))){
+        state.hasCols = false;
+        state.banner = '<b>พิกัดถูกเก็บไว้ในเครื่องนี้เท่านั้น</b> — ตาราง jobs ยังไม่มีคอลัมน์ lat/lng ถ้าอยากให้จำข้ามเครื่อง ให้รัน SQL ที่แนบมา';
+        renderPanel();
+        return;
+      }
+    }
+  }
+}
+
+async function confirmGuess(id){
+  const j = byId(id);
+  if (!j || j.lat == null) return;
+  j.approx = false;
+  savePinCache(normAddr(j.addr), j.lat, j.lng);
+  if (state.hasCols){
+    try{ await sbPatch(`jobs?id=eq.${j.id}`, { lat:j.lat, lng:j.lng }); }
+    catch(e){
+      if (/42703|lat does not exist/.test(String(e.message))){
+        state.hasCols = false;
+        state.banner = '<b>พิกัดถูกเก็บไว้ในเครื่องนี้เท่านั้น</b> — ตาราง jobs ยังไม่มีคอลัมน์ lat/lng ถ้าอยากให้จำข้ามเครื่อง ให้รัน SQL ที่แนบมา';
+      }
+    }
+  }
+  refresh();
+}
+
+function removeFromRoute(id){
+  state.seq = state.seq.filter(x => x !== id);
+  state.selected = null;
+  persistSeq();
+  refresh();
+}
+
+function moveInRoute(id, dir){
+  const arr = state.seq.slice();
+  const i = arr.indexOf(id), k = i + dir;
+  if (i < 0 || k < 0 || k >= arr.length) return;
+  [arr[i], arr[k]] = [arr[k], arr[i]];
+  state.seq = arr;
+  state.selected = null;
+  persistSeq();
+  refresh();
+}
+
+function persistSeq(){
+  try{ localStorage.setItem(LS.seq, JSON.stringify(state.seq)); }catch(e){}
+}
+
+function startPinning(id){
+  state.pinning = id;
+  state.selected = null;
+  renderPanel(); renderMap();
+  const j = byId(id);
+  if (j && !state.hasCols) return;
+}
+
+async function setPin(id, lat, lng){
+  const j = byId(id);
+  if (!j) return;
+  j.lat = lat; j.lng = lng;
+  savePinCache(normAddr(j.addr), lat, lng);
+
+  // พยายามเก็บลงฐานข้อมูลด้วย (ถ้ายังไม่มีคอลัมน์จะเงียบ ๆ ไม่พัง)
+  if (state.hasCols && AUTH){
+    try{
+      const r = await sbPatch(`jobs?id=eq.${j.id}`, { lat, lng });
+      if (!r.ok){
+        const t = await r.text();
+        if (/42703|does not exist/.test(t)){
+          state.hasCols = false;
+          state.banner = '<b>พิกัดถูกเก็บไว้ในเครื่องนี้เท่านั้น</b> — ตาราง jobs ยังไม่มีคอลัมน์ lat/lng ถ้าอยากให้จำข้ามเครื่อง ให้รัน SQL ที่แนบมา';
+        }
+      }
+    } catch(e){ /* เก็บในเครื่องพอ */ }
+  } else if (!state.hasCols){
+    state.banner = '<b>พิกัดถูกเก็บไว้ในเครื่องนี้เท่านั้น</b> — ตาราง jobs ยังไม่มีคอลัมน์ lat/lng ถ้าอยากให้จำข้ามเครื่อง ให้รัน SQL ที่แนบมา';
+  }
+
+  state.selected = id;      // ให้เห็นต้นทุนแทรกทันทีหลังปักหมุด
+  refresh();
+}
+
+function setStart(lat, lng){
+  state.startMode = false;
+  state.start = { lat, lng };
+  try{ localStorage.setItem(LS.start, JSON.stringify({ lat, lng })); }catch(e){}
+  refresh();
+}
+
+async function boot(){
+  $('#depart').value = state.depart;
+  $('#hintTimes').textContent = `เวลารวมเผื่อรถติด ${Math.round((TRAFFIC-1)*100)}% `
+    + `และลงรถ/หาบ้านจุดละ ${STOP_OVERHEAD} น.`;
+  initMap();
+  $('#routeList').innerHTML = '<div class="loading">กำลังโหลดคิว…</div>';
+  renderHeader();
+
+  state.start = loadStart();
+  try{
+    AUTH = await sbAuth();
+    await loadJobs();
+  } catch(e){
+    $('#routeList').innerHTML = `<div class="empty">โหลดคิวไม่สำเร็จ<br><b>${esc(e.message)}</b></div>`;
+    return;
+  }
+
+  try{ state.seq = JSON.parse(localStorage.getItem(LS.seq) || '[]') || []; }catch(e){ state.seq = []; }
+  state.seq = state.seq.filter(id => state.jobs.some(j => j.id === id));
+
+  if (!state.start){
+    const g = await tryGeolocation();
+    if (g){ state.start = g; try{ localStorage.setItem(LS.start, JSON.stringify(g)); }catch(e){} }
+  }
+  if (!state.start) state.startMode = true;   // ให้แตะตั้งจุดออก
+
+  await guessAll();
+  await refresh();
+  if (!state.hasCols){
+    state.banner = '<b>พิกัดถูกเก็บไว้ในเครื่องนี้เท่านั้น</b> — ตาราง jobs ยังไม่มีคอลัมน์ lat/lng ถ้าอยากให้จำข้ามเครื่อง ให้รัน SQL ที่แนบมา';
+    renderPanel();
+  }
+}
+
+$('#btnInsert').onclick = insertSelected;
+$('#btnCancel').onclick = () => { state.selected = null; renderPanel(); renderMap(); };
+$('#btnReload').onclick = async () => {
+  $('#btnReload').textContent = '…';
+  try{ await loadJobs(); await guessAll(); await refresh(); } catch(e){}
+  $('#btnReload').textContent = '↻ คิว';
+};
+$('#depart').onchange = e => {
+  state.depart = e.target.value;
+  try{ localStorage.setItem(LS.depart, state.depart); }catch(e){}
+  refresh();
+};
+
+boot();
+</script>
+
+<style>
+  .mpin{
+    width:28px;height:28px;border-radius:50%;display:grid;place-items:center;
+    background:linear-gradient(135deg,#3b82f6,#1d4ed8);color:#fff;font-weight:800;font-size:12px;
+    border:2.5px solid #fff;box-shadow:0 3px 9px rgba(15,23,42,.3);font-variant-numeric:tabular-nums;
+  }
+  .mpin.start{background:linear-gradient(135deg,#22c55e,#15803d)}
+  .mpin.pend{background:#fff;color:#7c3aed;border:2px dashed #a78bfa;font-size:14px;box-shadow:0 2px 7px rgba(15,23,42,.18)}
+  .mpin.pend.on{background:#7c3aed;color:#fff;border:2.5px solid #fff}
+  .mpin.pend.guess{background:#f1f5f9;color:#64748b;border:2px dashed #94a3b8;font-weight:800}
+  .pin-num.pend.guess{background:#f1f5f9;color:#64748b;border:1.5px dashed #94a3b8}
+  .daywarn{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:9px;
+    padding:7px 9px;margin-bottom:7px;font-size:11px;line-height:1.5}
+  .btns{display:flex;flex-direction:column;gap:4px;flex:0 0 auto}
+  .pinbtn.ghost{background:#fff;color:#475569;border:1px solid #cbd5e1}
+  .pastebox{display:flex;gap:6px;margin-top:6px;flex:1 0 100%}
+  .pastebox input{flex:1;min-width:0;font:inherit;font-size:11px;padding:6px 8px;border-radius:7px;
+    border:1px solid #cbd5e1;background:#fff}
+  .pastebox button{flex:0 0 auto}
+  .pasteerr{flex:1 0 100%;color:#b91c1c;font-size:10.5px;line-height:1.5;margin-top:4px}
+  .guessbar{display:flex;align-items:center;gap:8px;justify-content:space-between;
+    background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:9px;
+    padding:6px 9px;margin-bottom:7px;font-size:11px}
+  .approx{flex:1 0 100%;margin-top:2px;font-size:10.5px;color:#94a3b8;line-height:1.7;
+    display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+  .approx .glabel{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mini{border:1px solid #e2e8f0;background:#f8fafc;color:#475569;font:inherit;font-size:11px;
+    padding:4px 10px;border-radius:7px;cursor:pointer;flex:0 0 auto}
+  .mini.ok{color:#15803d;border-color:#bbf7d0;background:#f0fdf4}
+  .mini.no{color:#b91c1c;border-color:#fecaca;background:#fef2f2}
+</style>
+</body>
+</html>
