@@ -183,7 +183,7 @@
     .stat .v{font-size:13.5px}
   }
   @media (max-width:560px){
-    .stat:nth-of-type(4){display:none}
+    .stat:nth-of-type(3){display:none}
     .main{grid-template-rows:50vh 1fr}
     .legend{display:none}
   }
@@ -202,7 +202,7 @@
     </div>
     <div class="stat"><div class="k">ระยะรวม</div><div class="v" id="stKm">–</div></div>
     <div class="stat"><div class="k">เวลาเดินทาง</div><div class="v" id="stMin">–</div></div>
-    <div class="stat"><div class="k">ถึงจุดสุดท้าย</div><div class="v" id="stEta">–</div></div>
+    <div class="stat"><div class="k">ถึงบ้าน</div><div class="v" id="stEta">–</div></div>
     <div class="spacer"></div>
     <label class="depart">ออกรถ <input type="time" id="depart" value="06:00"></label>
     <button class="ghostbtn" id="btnReload">↻ คิว</button>
@@ -281,6 +281,8 @@ const SERVICE_MIN = 25;    // เวลาต่อจุด (คุย/ตร�
 const STOP_OVERHEAD = 10;  // เผื่อจอดรถ/เดินเข้าบ้าน/โทรตามลูกค้า
 const TRAFFIC = 1.25;      // OSRM ไม่รู้รถติด — เผื่อ 25%
 const OSRM = 'https://router.project-osrm.org';
+const HOME = { lat:13.159161, lng:99.889890 };    // บ้าน เพชรบุรี (จากลิงก์ Apple Maps)
+const SHIFT_START = 9*60;                          // รถออก 09:00 — หลังจากนี้ใช้ตำแหน่งล่าสุด
 const PHOTON = 'https://photon.komoot.io/api/';   // เดาพิกัดจากชื่อสถานที่ (OSM, ฟรี, ไม่ต้องมีคีย์)
 
 const LS = {
@@ -295,7 +297,7 @@ const state = {
   startMode: false,
   pinning: null,
   selected: null,
-  depart: localStorage.getItem(LS.depart) || '06:00',
+  depart: localStorage.getItem(LS.depart) || '09:00',
   table: null,
   insertions: {},
   totals: { km:0, min:0, eta:null },
@@ -642,6 +644,25 @@ async function refresh(){
     eta: rts.length && st ? clock : null,
   };
 
+  // ขากลับบ้าน — งานจบเมื่อรถถึงบ้าน ไม่ใช่ถึงลูกค้ารายสุดท้าย
+  state.ret = null;
+  if (rts.length){
+    const lastJob = rts[rts.length-1];
+    try{
+      const tt = await osrmTable([lastJob, HOME]);
+      const km = tt.d[0][1] ?? 0, min = (tt.t[0][1] ?? 0)/60*TRAFFIC;
+      state.ret = { km, min };
+    }catch(e){
+      const km = haversine({lat:lastJob.lat,lng:lastJob.lng}, HOME)*1.35;
+      state.ret = { km, min: km/40*60 };
+    }
+  }
+  if (my !== state.token) return;
+  state.totals.homeKm  = state.totals.km + (state.ret ? state.ret.km : 0);
+  state.totals.homeEta = (state.totals.eta && state.ret)
+    ? new Date(state.totals.eta.getTime() + state.ret.min*60000)
+    : state.totals.eta;
+
   let geo = null;
   if (st) { try{ geo = await osrmRoute([st, ...rts]); } catch(e){ geo = null; } }
   if (my !== state.token) return;
@@ -653,7 +674,7 @@ async function refresh(){
 }
 
 function parseDepart(){
-  const [h,m] = (state.depart || '06:00').split(':').map(Number);
+  const [h,m] = (state.depart || '09:00').split(':').map(Number);
   const d = new Date(); d.setHours(h||0, m||0, 0, 0);
   return d;
 }
@@ -662,7 +683,7 @@ function parseDepart(){
 function renderHeader(){
   $('#stKm').textContent  = fmtKm(state.totals.km);
   $('#stMin').textContent = fmtDur(state.totals.min);
-  $('#stEta').textContent = fmtClock(state.totals.eta);
+  $('#stEta').textContent = fmtClock(state.totals.homeEta || state.totals.eta);
 }
 
 /* ── render: panel ───────────────────────────────────── */
@@ -683,11 +704,21 @@ function renderPanel(){
 
   // เตือนว่างานชุดนี้เกินหนึ่งวัน
   const t = state.totals;
-  $('#dayBar').innerHTML = (rts.length >= 2 && (t.min > 480 || t.km > 170)) ? `
-    <div class="daywarn">
-      <b>${fmtDur(t.min)} · ${fmtKm(t.km)}</b> — ยาวกว่า 1 วันทำการตามปกติ
-      ควรแบ่งเป็น 2 รอบ หรือรับเฉพาะโซนเดียวกัน
-    </div>` : '';
+  let dayMsg = '';
+  if (t.homeEta && rts.length >= 2){
+    const h = t.homeEta.getHours() + t.homeEta.getMinutes()/60;
+    if (h >= 22 || h < 3){
+      dayMsg = `<b>ถึงบ้าน ${fmtClock(t.homeEta)}</b> — เลยช่วงปิดงานปกติ (20:00–22:00) `
+             + `ควรแบ่งเป็น 2 รอบ หรือรับเฉพาะโซนเดียวกัน`;
+    } else if (h >= 20){
+      dayMsg = `<b>ถึงบ้าน ${fmtClock(t.homeEta)}</b> — ดึกแล้ว แต่ยังอยู่ในช่วงปกติ (20:00–22:00)`;
+    }
+  } else if (rts.length >= 2 && !t.homeEta && (t.min > 720 || t.km > 170)){
+    dayMsg = `<b>${fmtDur(t.min)} · ${fmtKm(t.km)}</b> — ยาวกว่า 1 วันทำการตามปกติ ควรแบ่งเป็น 2 รอบ`;
+  }
+  $('#dayBar').innerHTML = dayMsg
+    ? `<div class="daywarn${/เลยช่วง|ยาวกว่า/.test(dayMsg) ? ' over' : ''}">${dayMsg}</div>`
+    : '';
 
   // ป้ายเตือนเรื่องคอลัมน์ lat/lng
   $('#warnSlot').innerHTML = state.banner ? `<div class="warn">${state.banner}</div>` : '';
@@ -1163,10 +1194,20 @@ async function boot(){
   try{ state.seq = JSON.parse(localStorage.getItem(LS.seq) || '[]') || []; }catch(e){ state.seq = []; }
   state.seq = state.seq.filter(id => state.jobs.some(j => j.id === id));
 
-  if (!state.start){
+  // หลังเวลารถออกแล้ว ให้ยึดตำแหน่งล่าสุด (คนวางแผนอาจอยู่บนรถ)
+  const nowD = new Date();
+  const afterShift = (nowD.getHours()*60 + nowD.getMinutes()) > SHIFT_START;
+  if (afterShift){
+    state.depart = `${String(nowD.getHours()).padStart(2,'0')}:${String(nowD.getMinutes()).padStart(2,'0')}`;
+    try{ localStorage.setItem(LS.depart, state.depart); }catch(e){}
     const g = await tryGeolocation();
-    if (g){ state.start = g; try{ localStorage.setItem(LS.start, JSON.stringify(g)); }catch(e){} }
+    state.start = g || HOME;
+    state.startAuto = !!g;
+  } else {
+    state.start = loadStart() || HOME;
+    state.startAuto = false;
   }
+  $('#depart').value = state.depart;
   if (!state.start) state.startMode = true;   // ให้แตะตั้งจุดออก
 
   await guessAll();
